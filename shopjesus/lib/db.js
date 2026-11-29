@@ -97,6 +97,8 @@ function seed() {
       'Relaxed-fit heavyweight tee with JESUS across a large brushed cross.', 'jesus-cross-tee-black', null],
     ['Jesus Hem Print Tee', 'tshirts', 1999, 0,
       'Relaxed-fit heavyweight tee with a small chest cross and oversized JESUS lettering across the hem.', 'jesus-hem-tee-black', null],
+    ['Jesus Changes Everything Tee', 'tshirts', 1999, 1,
+      'Crew neck tee with JESUS over a red brushed cross and "Changes Everything" beneath.', 'changes-everything-tee-black', null],
     ['Unashamed Tee', 'tshirts', 1999, 1,
       'Relaxed-fit heavyweight tee with Shop Jesus on the chest and UNASHAMED. across the hem. Romans 1:16.', 'unashamed-tee-black', null],
     ['Unashamed Back Print Tee', 'tshirts', 1999, 0,
