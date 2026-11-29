@@ -230,16 +230,16 @@ function seed() {
       'Three-button polo with "Faith" embroidered on the left chest.', 'faith-polo-black', null],
     ['ShopJesus Two-Pocket Work Shirt', 'buttondowns', 3999, 1,
       'Short-sleeve button-up work shirt with two flap chest pockets and embroidered ShopJesus.com logo.', 'work-shirt-black', null],
-    ['Long Sleeve Cross Work Shirt', 'buttondowns', 3999, 1,
+    ['Long Sleeve Cross Work Shirt', 'buttondowns', 5999, 1,
       'Long sleeve button-up work shirt with two flap chest pockets and a raised embroidered cross on the left chest.', null, null,
       [['Black', BLACK, 'long-sleeve-work-shirt-white-cross']]],
-    ['Long Sleeve Red Cross Work Shirt', 'buttondowns', 3999, 0,
+    ['Long Sleeve Red Cross Work Shirt', 'buttondowns', 5999, 0,
       'Long sleeve button-up work shirt with two flap chest pockets and a raised embroidered red cross on the left chest.', null, null,
       [['Black', BLACK, 'long-sleeve-work-shirt-red-cross']]],
-    ['Long Sleeve Cross Oxford', 'buttondowns', 3999, 1,
+    ['Long Sleeve Cross Oxford', 'buttondowns', 5999, 1,
       'Long sleeve button-down collar shirt with chest pocket and a raised embroidered cross on the left chest.', null, null,
       [['Black', BLACK, 'long-sleeve-oxford-white-cross']]],
-    ['Long Sleeve Red Cross Oxford', 'buttondowns', 3999, 0,
+    ['Long Sleeve Red Cross Oxford', 'buttondowns', 5999, 0,
       'Long sleeve button-down collar shirt with chest pocket and a raised embroidered red cross on the left chest.', null, null,
       [['Black', BLACK, 'long-sleeve-oxford-red-cross']]],
     ['ShopJesus Oxford Button-Down', 'buttondowns', 3999, 0,
@@ -292,6 +292,8 @@ const DATA_UPDATES = {
   // Must stay last: corrects the 24.99 update above on stores that already applied it.
   'flat-bill-beanie-visor-2999': () => db.prepare(`UPDATE products SET price_cents = 2999
     WHERE slug LIKE '3d-cross-flat-bill-hat-%' OR slug LIKE '3d-cross-beanie-%' OR slug LIKE '3d-cross-visor-%'`).run(),
+  'cross-button-downs-5999': () => db.prepare(`UPDATE products SET price_cents = 5999
+    WHERE slug IN ('long-sleeve-cross-work-shirt','long-sleeve-red-cross-work-shirt','long-sleeve-cross-oxford','long-sleeve-red-cross-oxford')`).run(),
 };
 for (const [id, run] of Object.entries(DATA_UPDATES)) {
   if (db.prepare('SELECT 1 FROM data_updates WHERE id = ?').get(id)) continue;
