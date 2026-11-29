@@ -139,13 +139,13 @@ function seed() {
       'Pullover fleece hoodie with front pouch pocket and a varsity-style "Jesus Was A Gym Rat" print.', 'gym-rat-hoodie-black', null],
     ['ShopJesus Logo Hat', 'hats', 2499, 1,
       'Structured cap with raised embroidered ShopJesus.com logo, red under-brim trim and adjustable fit.', 'hat-black', 'hat-white'],
-    ['3D Cross Hat', 'hats', 2499, 1,
+    ['3D Cross Hat', 'hats', 2999, 1,
       'Structured cap with a raised 3D embroidered cross on the front, red under-brim trim and adjustable fit.', 'cross-hat-black', 'cross-hat-white'],
-    ['3D Red Cross Hat', 'hats', 2499, 1,
+    ['3D Red Cross Hat', 'hats', 2999, 1,
       'Structured cap with a raised 3D embroidered cross in red, red under-brim trim and adjustable fit.', 'red-cross-hat-black', 'red-cross-hat-white'],
-    ['3D Three Crosses Hat', 'hats', 2499, 0,
+    ['3D Three Crosses Hat', 'hats', 2999, 0,
       'Structured cap with three raised 3D embroidered crosses, red under-brim trim and adjustable fit.', 'three-crosses-hat-black', 'three-crosses-hat-white'],
-    ['3D Two-Tone Cross Hat', 'hats', 2499, 0,
+    ['3D Two-Tone Cross Hat', 'hats', 2999, 0,
       'Structured cap with a raised 3D embroidered cross outlined in red, red under-brim trim and adjustable fit.', 'two-tone-cross-hat-black', 'two-tone-cross-hat-white'],
     ['ShopJesus Classic Polo', 'polos', 2999, 1,
       'Breathable three-button polo with the ShopJesus.com logo embroidered on the left chest.', 'polo-black', null],
@@ -193,6 +193,8 @@ seed();
 
 // One-time changes to a store that is already live. Each runs once, tracked in data_updates.
 const DATA_UPDATES = {
+  'cross-hats-2999': () => db.prepare(`UPDATE products SET price_cents = 2999
+    WHERE slug IN ('3d-cross-hat','3d-red-cross-hat','3d-three-crosses-hat','3d-two-tone-cross-hat')`).run(),
   'cross-hoodie-premium': () => db.prepare(`UPDATE products SET name = 'Premium Twill Cross Hoodie', price_cents = 7999,
       description = 'High-quality heavyweight pullover hoodie with a large stitched twill cross on the chest and front pouch pocket.'
     WHERE slug = 'embroidered-cross-hoodie'`).run(),
