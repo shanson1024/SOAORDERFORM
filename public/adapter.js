@@ -71,6 +71,11 @@
         add: u => call('POST', '/api/users', u),
         remove: id => call('DELETE', '/api/users/' + encodeURIComponent(id)),
       },
+      keys: {
+        list: async () => (await call('GET', '/api/keys')).rows,
+        add: body => call('POST', '/api/keys', body),
+        revoke: id => call('DELETE', '/api/keys/' + encodeURIComponent(id)),
+      },
       changePassword: (current, next) => call('POST', '/api/password', { current, next }),
       logout: async () => { await call('POST', '/api/logout'); location.href = '/login'; },
     }),
