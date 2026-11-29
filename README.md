@@ -41,6 +41,10 @@ Run the tests with `npm test`.
 | `NODE_ENV=production` | Marks the login cookie Secure. Set this whenever the site is served over HTTPS |
 | `ANTHROPIC_API_KEY` | Optional. Enables "Draft follow-up email" and "Summarize my pipeline" |
 
+## Bot access
+
+AI bots call the leads and deals API with their own key. An admin creates one in **Settings → Bot API keys**, copies the secret (it is shown once), and gives it to that bot. The key is not a person's password. Revoke it from the same screen when the bot should stop. See [docs/BOT_API.md](docs/BOT_API.md).
+
 ## Deploy on Railway
 
 `railway.json` tells Railway to build the Dockerfile and health-check `/api/health`.

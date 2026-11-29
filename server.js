@@ -1,5 +1,5 @@
 'use strict';
-/* Swaggeroo CRM server: logins, leads and deals API, public order form intake, optional AI drafting. */
+/* Swaggeroo CRM server: logins, bot API keys, leads and deals API, public order form intake, optional AI drafting. */
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
@@ -23,9 +23,10 @@ db.pragma('foreign_keys = ON');
 /* ---------- schema ---------- */
 // Field types: s = short text, t = long text, n = non-negative number, i = pipeline stage (0-5).
 const SPEC = {
-  leads: { company: 's', contact: 's', email: 's', phone: 's', interest: 's', qty: 'n', budget: 'n', source: 's', status: 's', notes: 't', inHand: 's', createdAt: 'n' },
-  deals: { company: 's', contact: 's', email: 's', value: 'n', title: 's', cat: 's', deco: 's', inHand: 's', stage: 'i', stageAt: 'n', notes: 't', leadId: 's', createdAt: 'n' },
+  leads: { company: 's', contact: 's', email: 's', phone: 's', interest: 's', qty: 'n', budget: 'n', source: 's', status: 's', notes: 't', inHand: 's', owner: 's', ownerUserId: 's', createdAt: 'n' },
+  deals: { company: 's', contact: 's', email: 's', value: 'n', title: 's', cat: 's', deco: 's', inHand: 's', stage: 'i', stageAt: 'n', notes: 't', leadId: 's', owner: 's', ownerUserId: 's', createdAt: 'n' },
 };
+const KEY_SCOPES = ['read', 'leads:write', 'deals:write'];
 const snake = k => k.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
 const sqlType = t => (t === 'n' ? 'REAL' : t === 'i' ? 'INTEGER' : 'TEXT');
 for (const [table, spec] of Object.entries(SPEC)) {
@@ -35,7 +36,33 @@ for (const [table, spec] of Object.entries(SPEC)) {
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT, pass_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'member', created_at INTEGER);
   CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS api_keys (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    key_hash TEXT NOT NULL UNIQUE,
+    key_prefix TEXT NOT NULL,
+    scopes TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    created_by TEXT,
+    revoked_at INTEGER,
+    last_used_at INTEGER
+  );
 `);
+// Existing production databases keep their rows. New columns are added in place, and only when missing.
+function ensureColumn(table, name, type) {
+  if (!/^[A-Za-z0-9_]+$/.test(table) || !/^[A-Za-z0-9_]+$/.test(name) || !/^[A-Z]+$/.test(type)) throw new Error('Bad column');
+  const have = db.prepare('PRAGMA table_info(' + table + ')').all().some(c => c.name === name);
+  if (!have) db.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + type);
+}
+function migrate() {
+  for (const [table, spec] of Object.entries(SPEC)) {
+    for (const [k, t] of Object.entries(spec)) ensureColumn(table, snake(k), sqlType(t));
+    ensureColumn(table, 'created_by', 'TEXT');
+    ensureColumn(table, 'updated_by', 'TEXT');
+    ensureColumn(table, 'updated_at', 'INTEGER');
+  }
+}
+migrate();
 
 /* ---------- passwords and sessions ---------- */
 function hashPassword(pw) {
@@ -103,6 +130,54 @@ function currentUser(req) {
   if (!row || row.expires_at < Date.now()) return null;
   return { id: row.id, email: row.email, name: row.name, role: row.role };
 }
+// A Bearer header means "this request is the bot", even when the token is wrong.
+// Falling back to the session cookie would let a bad key ride a browser login.
+function bearerToken(req) {
+  const header = String(req.headers.authorization || '');
+  if (!/^Bearer\b/i.test(header)) return null;
+  const match = /^Bearer\s+(\S+)\s*$/i.exec(header);
+  return match ? match[1] : '';
+}
+function actorFromKey(token) {
+  if (!token) return null;
+  const row = db.prepare('SELECT id, name, scopes, revoked_at, last_used_at FROM api_keys WHERE key_hash = ?').get(sha(token));
+  if (!row || row.revoked_at) return null;
+  const now = Date.now();
+  if (!row.last_used_at || now - row.last_used_at > 60000) db.prepare('UPDATE api_keys SET last_used_at = ? WHERE id = ?').run(now, row.id);
+  return { kind: 'key', id: row.id, name: row.name, role: 'bot', scopes: String(row.scopes || '').split(',').filter(Boolean) };
+}
+function currentActor(req) {
+  const token = bearerToken(req);
+  if (token !== null) return actorFromKey(token);
+  const user = currentUser(req);
+  return user ? Object.assign({ kind: 'user' }, user) : null;
+}
+function actorLabel(user) {
+  return String((user && (user.name || user.email)) || '').slice(0, 120);
+}
+function parseScopes(input) {
+  if (input == null || input === '') return { scopes: KEY_SCOPES.slice() };
+  const list = Array.isArray(input) ? input : String(input).split(',');
+  const scopes = [];
+  for (const raw of list) {
+    const scope = String(raw).trim();
+    if (!scope) continue;
+    if (!KEY_SCOPES.includes(scope)) return { error: 'Scopes must be read, leads:write, and/or deals:write.' };
+    if (!scopes.includes(scope)) scopes.push(scope);
+  }
+  return { scopes };
+}
+function publicKey(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    prefix: row.key_prefix,
+    scopes: String(row.scopes || '').split(',').filter(Boolean),
+    createdAt: row.created_at,
+    lastUsedAt: row.last_used_at || null,
+    revokedAt: row.revoked_at || null,
+  };
+}
 
 /* ---------- small in-memory rate limiter ---------- */
 const buckets = new Map();
@@ -127,14 +202,17 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '200kb' }));
 
-// Writes must come from this site: reject a mismatched Origin and non-JSON bodies.
+// Cookie writes must come from this site. A Bearer key is server-to-server, so Origin does not apply to it.
+// The JSON check still applies to every write, including bots.
 app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next();
-  const origin = req.headers.origin;
-  if (origin) {
-    let host = '';
-    try { host = new URL(origin).host; } catch (e) { /* malformed */ }
-    if (host !== req.headers.host) return res.status(403).json({ error: 'Cross-site request refused.' });
+  if (bearerToken(req) === null) {
+    const origin = req.headers.origin;
+    if (origin) {
+      let host = '';
+      try { host = new URL(origin).host; } catch (e) { /* malformed */ }
+      if (host !== req.headers.host) return res.status(403).json({ error: 'Cross-site request refused.' });
+    }
   }
   if (req.headers['content-length'] > 0 && !req.is('application/json')) return res.status(415).json({ error: 'Send JSON.' });
   next();
@@ -195,26 +273,41 @@ app.post('/api/order-requests', (req, res) => {
   });
   if (str(b.notes, 2000)) lines.push('Notes: ' + str(b.notes, 2000));
 
-  insertRow('leads', crypto.randomUUID(), clean('leads', { company, contact, email, phone, interest: hit ? hit[1] : 'Other', qty, budget, source: 'Order form', status: 'New', notes: lines.join('\n'), inHand, createdAt: Date.now() }));
+  insertRow('leads', crypto.randomUUID(), clean('leads', { company, contact, email, phone, interest: hit ? hit[1] : 'Other', qty, budget, source: 'Order form', status: 'New', notes: lines.join('\n'), inHand, createdAt: Date.now() }), 'Order form');
   res.json({ ok: true });
 });
 
-/* ---------- everything below needs a signed-in user ---------- */
+/* ---------- everything below needs a signed-in user or a bot key ---------- */
 app.use('/api', (req, res, next) => {
-  req.user = currentUser(req);
-  if (!req.user) return res.status(401).json({ error: 'Sign in to continue.' });
+  req.user = currentActor(req);
+  if (!req.user) return res.status(401).json({ error: bearerToken(req) !== null ? 'Invalid API key.' : 'Sign in to continue.' });
   next();
 });
-const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Only an admin can do that.' }));
+// Keys can read and write leads and deals. They cannot manage people, keys, passwords, or the AI budget.
+const sessionOnly = (req, res, next) => (req.user.kind === 'key' ? res.status(403).json({ error: 'API keys cannot do that.' }) : next());
+const adminOnly = (req, res, next) => {
+  if (req.user.kind === 'key') return res.status(403).json({ error: 'API keys cannot do that.' });
+  return req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Only an admin can do that.' });
+};
+const denyScope = (req, res, scope) => {
+  if (req.user.kind === 'key' && !req.user.scopes.includes(scope)) {
+    res.status(403).json({ error: 'This key does not have permission for that.' });
+    return true;
+  }
+  return false;
+};
 
-app.post('/api/logout', (req, res) => {
+app.post('/api/logout', sessionOnly, (req, res) => {
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha(cookies(req).sid || ''));
   setSession(res, '', 0);
   res.json({ ok: true });
 });
-app.get('/api/me', (req, res) => res.json({ user: req.user, ai: !!process.env.ANTHROPIC_API_KEY }));
+app.get('/api/me', (req, res) => {
+  if (req.user.kind === 'key') return res.json({ user: { id: req.user.id, name: req.user.name, role: 'bot', scopes: req.user.scopes }, ai: false });
+  res.json({ user: { id: req.user.id, email: req.user.email, name: req.user.name, role: req.user.role }, ai: !!process.env.ANTHROPIC_API_KEY });
+});
 
-app.post('/api/password', (req, res) => {
+app.post('/api/password', sessionOnly, (req, res) => {
   const cur = String((req.body && req.body.current) || ''), next = String((req.body && req.body.next) || '');
   const row = db.prepare('SELECT pass_hash FROM users WHERE id = ?').get(req.user.id);
   if (!checkPassword(cur, row.pass_hash)) return res.status(400).json({ error: 'Your current password is not right.' });
@@ -235,6 +328,32 @@ app.post('/api/users', adminOnly, (req, res) => {
 app.delete('/api/users/:id', adminOnly, (req, res) => {
   if (req.params.id === req.user.id) return res.status(400).json({ error: 'You cannot remove your own account.' });
   db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
+  db.prepare("UPDATE leads SET owner_user_id = '' WHERE owner_user_id = ?").run(req.params.id);
+  db.prepare("UPDATE deals SET owner_user_id = '' WHERE owner_user_id = ?").run(req.params.id);
+  res.json({ ok: true });
+});
+
+app.get('/api/keys', adminOnly, (req, res) => {
+  res.json({ rows: db.prepare('SELECT id, name, key_prefix, scopes, created_at, last_used_at, revoked_at FROM api_keys ORDER BY created_at DESC').all().map(publicKey) });
+});
+app.post('/api/keys', adminOnly, (req, res) => {
+  const name = str(req.body && req.body.name, 80);
+  if (!name) return res.status(400).json({ error: 'Name the key, for example the bot it belongs to.' });
+  if (db.prepare('SELECT 1 FROM api_keys WHERE lower(name) = lower(?) AND revoked_at IS NULL').get(name)) return res.status(400).json({ error: 'An active key already uses that name.' });
+  const parsed = parseScopes(req.body ? req.body.scopes : undefined);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  const secret = 'swg_' + crypto.randomBytes(32).toString('base64url');
+  const id = crypto.randomUUID();
+  const prefix = secret.slice(0, 12);
+  const createdAt = Date.now();
+  db.prepare('INSERT INTO api_keys (id, name, key_hash, key_prefix, scopes, created_at, created_by) VALUES (?,?,?,?,?,?,?)')
+    .run(id, name, sha(secret), prefix, parsed.scopes.join(','), createdAt, req.user.id);
+  res.json({ id, name, key: secret, prefix, scopes: parsed.scopes, createdAt });
+});
+app.delete('/api/keys/:id', adminOnly, (req, res) => {
+  const row = db.prepare('SELECT id, revoked_at FROM api_keys WHERE id = ?').get(req.params.id);
+  if (!row) return res.status(404).json({ error: 'That key does not exist.' });
+  if (!row.revoked_at) db.prepare('UPDATE api_keys SET revoked_at = ? WHERE id = ?').run(Date.now(), row.id);
   res.json({ ok: true });
 });
 
@@ -251,20 +370,32 @@ function clean(table, body, partial) {
   }
   return out;
 }
-function insertRow(table, id, data) {
+function ownerError(data) {
+  if (!data.ownerUserId) return '';
+  if (!validId(data.ownerUserId) || !db.prepare('SELECT 1 FROM users WHERE id = ?').get(data.ownerUserId)) return 'That owner is not a team member.';
+  return '';
+}
+function insertRow(table, id, data, by) {
+  const prev = db.prepare(`SELECT created_by FROM ${table} WHERE id = ?`).get(id);
+  const createdBy = prev && prev.created_by ? prev.created_by : (by || '');
   const keys = Object.keys(SPEC[table]);
-  db.prepare(`INSERT OR REPLACE INTO ${table} (id, ${keys.map(snake).join(', ')}, updated_at) VALUES (?, ${keys.map(() => '?').join(', ')}, ?)`)
-    .run(id, ...keys.map(k => data[k]), Date.now());
+  db.prepare(`INSERT OR REPLACE INTO ${table} (id, ${keys.map(snake).join(', ')}, created_by, updated_by, updated_at) VALUES (?, ${keys.map(() => '?').join(', ')}, ?, ?, ?)`)
+    .run(id, ...keys.map(k => data[k]), createdBy, by || '', Date.now());
 }
 function toDoc(table, row) {
   const out = { id: row.id };
-  for (const k of Object.keys(SPEC[table])) out[k] = row[snake(k)];
+  for (const [k, t] of Object.entries(SPEC[table])) {
+    const v = row[snake(k)];
+    out[k] = v == null && (t === 's' || t === 't') ? '' : v;
+  }
+  out.createdBy = row.created_by || '';
+  out.updatedBy = row.updated_by || '';
   return out;
 }
 const validId = id => /^[A-Za-z0-9_-]{1,100}$/.test(id);
 /* ---------- AI drafting (only when ANTHROPIC_API_KEY is set) ---------- */
 let anthropic = null;
-app.post('/api/ai', async (req, res) => {
+app.post('/api/ai', sessionOnly, async (req, res) => {
   if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'AI features are not configured.' });
   if (limited('ai:' + req.user.id, 40, 60 * 60 * 1000)) return res.status(429).json({ error: 'Too many requests. Wait a little and try again.' });
   const prompt = String((req.body && req.body.prompt) || '');
@@ -290,33 +421,51 @@ app.post('/api/ai', async (req, res) => {
 app.param('table', (req, res, next, table) => (Object.prototype.hasOwnProperty.call(SPEC, table) ? next() : res.status(404).json({ error: 'Not found.' })));
 
 app.get('/api/:table', (req, res) => {
+  if (denyScope(req, res, 'read')) return;
   const t = req.params.table;
   res.json({ rows: db.prepare(`SELECT * FROM ${t} ORDER BY created_at DESC`).all().map(r => toDoc(t, r)) });
 });
 app.post('/api/:table', (req, res) => {
-  const t = req.params.table, data = clean(t, req.body || {});
+  const t = req.params.table;
+  if (denyScope(req, res, t === 'leads' ? 'leads:write' : 'deals:write')) return;
+  const data = clean(t, req.body || {});
   if (!data.company) return res.status(400).json({ error: 'Company is required.' });
+  const who = ownerError(data);
+  if (who) return res.status(400).json({ error: who });
   if (!data.createdAt) data.createdAt = Date.now();
+  if (t === 'deals' && !data.stageAt) data.stageAt = Date.now();
   const id = crypto.randomUUID();
-  insertRow(t, id, data);
+  insertRow(t, id, data, actorLabel(req.user));
   res.json({ id });
 });
 app.put('/api/:table/:id', (req, res) => {
-  const t = req.params.table, data = clean(t, req.body || {});
+  const t = req.params.table;
+  if (denyScope(req, res, t === 'leads' ? 'leads:write' : 'deals:write')) return;
+  const data = clean(t, req.body || {});
   if (!validId(req.params.id)) return res.status(400).json({ error: 'Bad id.' });
   if (!data.company) return res.status(400).json({ error: 'Company is required.' });
-  insertRow(t, req.params.id, data);
+  const who = ownerError(data);
+  if (who) return res.status(400).json({ error: who });
+  insertRow(t, req.params.id, data, actorLabel(req.user));
   res.json({ ok: true });
 });
 app.patch('/api/:table/:id', (req, res) => {
-  const t = req.params.table, data = clean(t, req.body || {}, true), keys = Object.keys(data);
+  const t = req.params.table;
+  if (denyScope(req, res, t === 'leads' ? 'leads:write' : 'deals:write')) return;
+  const data = clean(t, req.body || {}, true);
+  if (t === 'deals' && Object.prototype.hasOwnProperty.call(data, 'stage') && !Object.prototype.hasOwnProperty.call(req.body || {}, 'stageAt')) data.stageAt = Date.now();
+  const keys = Object.keys(data);
   if (!keys.length) return res.status(400).json({ error: 'Nothing to change.' });
-  const r = db.prepare(`UPDATE ${t} SET ${keys.map(k => snake(k) + ' = ?').join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map(k => data[k]), Date.now(), req.params.id);
+  const who = ownerError(data);
+  if (who) return res.status(400).json({ error: who });
+  const r = db.prepare(`UPDATE ${t} SET ${keys.map(k => snake(k) + ' = ?').join(', ')}, updated_by = ?, updated_at = ? WHERE id = ?`).run(...keys.map(k => data[k]), actorLabel(req.user), Date.now(), req.params.id);
   if (!r.changes) return res.status(404).json({ error: 'That record no longer exists.' });
   res.json({ ok: true });
 });
 app.delete('/api/:table/:id', (req, res) => {
-  db.prepare(`DELETE FROM ${req.params.table} WHERE id = ?`).run(req.params.id);
+  const t = req.params.table;
+  if (denyScope(req, res, t === 'leads' ? 'leads:write' : 'deals:write')) return;
+  db.prepare(`DELETE FROM ${t} WHERE id = ?`).run(req.params.id);
   res.json({ ok: true });
 });
 
@@ -340,4 +489,4 @@ app.use(express.static(PUB, { index: false, extensions: [] }));
 app.use((req, res) => res.status(404).type('text').send('Not found'));
 
 if (require.main === module) app.listen(PORT, () => console.log(`Swaggeroo CRM running on port ${PORT}`));
-module.exports = { app, db };
+module.exports = { app, db, ensureColumn, migrate };
