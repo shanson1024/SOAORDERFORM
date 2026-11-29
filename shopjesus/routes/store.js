@@ -42,7 +42,9 @@ router.get('/product/:slug', (req, res, next) => {
   const colors = [];
   for (const v of variants) if (!colors.find((c) => c.color === v.color)) colors.push({ color: v.color, hex: v.color_hex });
   const sizes = [...new Set(variants.map((v) => v.size))].sort(sortSizes);
-  const firstInStock = variants.find((v) => v.stock > 0);
+  // Open on a color that has its own photo when there is one.
+  const photoColor = (firstImageQ.get(product.id) || {}).color;
+  const firstInStock = variants.find((v) => v.stock > 0 && v.color === photoColor) || variants.find((v) => v.stock > 0);
   const colorImages = {};
   // If a color has no photo of its own, another color's photo is shown; say so on the page.
   const fallback = product.image ? null : firstImageQ.get(product.id);
