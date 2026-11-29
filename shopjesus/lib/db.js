@@ -139,14 +139,31 @@ function seed() {
       'Pullover fleece hoodie with front pouch pocket and a varsity-style "Jesus Was A Gym Rat" print.', 'gym-rat-hoodie-black', null],
     ['ShopJesus Logo Hat', 'hats', 2499, 1,
       'Structured cap with raised embroidered ShopJesus.com logo, red under-brim trim and adjustable fit.', 'hat-black', 'hat-white'],
-    ['3D Cross Hat', 'hats', 2999, 1,
-      'Structured cap with a raised 3D embroidered cross on the front, red under-brim trim and adjustable fit.', 'cross-hat-black', 'cross-hat-white'],
-    ['3D Red Cross Hat', 'hats', 2999, 1,
-      'Structured cap with a raised 3D embroidered cross in red, red under-brim trim and adjustable fit.', 'red-cross-hat-black', 'red-cross-hat-white'],
-    ['3D Three Crosses Hat', 'hats', 2999, 0,
-      'Structured cap with three raised 3D embroidered crosses, red under-brim trim and adjustable fit.', 'three-crosses-hat-black', 'three-crosses-hat-white'],
-    ['3D Two-Tone Cross Hat', 'hats', 2999, 0,
-      'Structured cap with a raised 3D embroidered cross outlined in red, red under-brim trim and adjustable fit.', 'two-tone-cross-hat-black', 'two-tone-cross-hat-white'],
+    // Cross hats are listed separately per color.
+    ['3D Cross Hat - Black', 'hats', 2999, 1,
+      'Black structured cap with a raised 3D embroidered cross on the front, red under-brim trim and adjustable fit.', null, null,
+      [['Black', BLACK, 'cross-hat-black']]],
+    ['3D Cross Hat - White', 'hats', 2999, 1,
+      'White structured cap with a raised 3D embroidered cross on the front, red under-brim trim and adjustable fit.', null, null,
+      [['White', WHITE, 'cross-hat-white']]],
+    ['3D Red Cross Hat - Black', 'hats', 2999, 1,
+      'Black structured cap with a raised 3D embroidered cross in red, red under-brim trim and adjustable fit.', null, null,
+      [['Black', BLACK, 'red-cross-hat-black']]],
+    ['3D Red Cross Hat - White', 'hats', 2999, 1,
+      'White structured cap with a raised 3D embroidered cross in red, red under-brim trim and adjustable fit.', null, null,
+      [['White', WHITE, 'red-cross-hat-white']]],
+    ['3D Three Crosses Hat - Black', 'hats', 2999, 0,
+      'Black structured cap with three raised 3D embroidered crosses, red under-brim trim and adjustable fit.', null, null,
+      [['Black', BLACK, 'three-crosses-hat-black']]],
+    ['3D Three Crosses Hat - White', 'hats', 2999, 0,
+      'White structured cap with three raised 3D embroidered crosses, red under-brim trim and adjustable fit.', null, null,
+      [['White', WHITE, 'three-crosses-hat-white']]],
+    ['3D Two-Tone Cross Hat - Black', 'hats', 2999, 0,
+      'Black structured cap with a raised 3D embroidered cross outlined in red, red under-brim trim and adjustable fit.', null, null,
+      [['Black', BLACK, 'two-tone-cross-hat-black']]],
+    ['3D Two-Tone Cross Hat - White', 'hats', 2999, 0,
+      'White structured cap with a raised 3D embroidered cross outlined in red, red under-brim trim and adjustable fit.', null, null,
+      [['White', WHITE, 'two-tone-cross-hat-white']]],
     ['ShopJesus Classic Polo', 'polos', 2999, 1,
       'Breathable three-button polo with the ShopJesus.com logo embroidered on the left chest.', 'polo-black', null],
     ['ShopJesus Red Trim Polo', 'polos', 2999, 0,
@@ -193,6 +210,10 @@ seed();
 
 // One-time changes to a store that is already live. Each runs once, tracked in data_updates.
 const DATA_UPDATES = {
+  // The four combined cross-hat listings were replaced by one listing per color (no orders existed yet).
+  'cross-hats-split-by-color': () => db.prepare(`DELETE FROM products
+    WHERE slug IN ('3d-cross-hat','3d-red-cross-hat','3d-three-crosses-hat','3d-two-tone-cross-hat')
+      AND NOT EXISTS (SELECT 1 FROM order_items oi JOIN variants v ON v.id = oi.variant_id WHERE v.product_id = products.id)`).run(),
   'cross-hats-2999': () => db.prepare(`UPDATE products SET price_cents = 2999
     WHERE slug IN ('3d-cross-hat','3d-red-cross-hat','3d-three-crosses-hat','3d-two-tone-cross-hat')`).run(),
   'cross-hoodie-premium': () => db.prepare(`UPDATE products SET name = 'Premium Twill Cross Hoodie', price_cents = 7999,
