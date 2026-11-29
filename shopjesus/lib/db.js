@@ -164,22 +164,22 @@ function seed() {
     ['3D Two-Tone Cross Hat - White', 'hats', 2999, 0,
       'White structured cap with a raised 3D embroidered cross outlined in red, red under-brim trim and adjustable fit.', null, null,
       [['White', WHITE, 'two-tone-cross-hat-white']]],
-    ['3D Cross Flat Bill Hat - Black', 'hats', 2499, 0,
+    ['3D Cross Flat Bill Hat - Black', 'hats', 2999, 0,
       'Black structured flat bill snapback with a raised 3D embroidered cross and red under-brim trim.', null, null,
       [['Black', BLACK, 'flat-bill-cross-hat-black']]],
-    ['3D Cross Flat Bill Hat - White', 'hats', 2499, 0,
+    ['3D Cross Flat Bill Hat - White', 'hats', 2999, 0,
       'White structured flat bill snapback with a raised 3D embroidered cross and red under-brim trim.', null, null,
       [['White', WHITE, 'flat-bill-cross-hat-white']]],
-    ['3D Cross Beanie - Black', 'hats', 2499, 0,
+    ['3D Cross Beanie - Black', 'hats', 2999, 0,
       'Black rib-knit cuffed stocking hat with a raised 3D embroidered cross on the cuff.', null, null,
       [['Black', BLACK, 'cross-beanie-black']]],
-    ['3D Cross Beanie - White', 'hats', 2499, 0,
+    ['3D Cross Beanie - White', 'hats', 2999, 0,
       'White rib-knit cuffed stocking hat with a raised 3D embroidered cross on the cuff.', null, null,
       [['White', WHITE, 'cross-beanie-white']]],
-    ['3D Cross Visor - Black', 'hats', 2499, 0,
+    ['3D Cross Visor - Black', 'hats', 2999, 0,
       'Black adjustable visor with a raised 3D embroidered cross and red under-brim trim.', null, null,
       [['Black', BLACK, 'cross-visor-black']]],
-    ['3D Cross Visor - White', 'hats', 2499, 0,
+    ['3D Cross Visor - White', 'hats', 2999, 0,
       'White adjustable visor with a raised 3D embroidered cross and red under-brim trim.', null, null,
       [['White', WHITE, 'cross-visor-white']]],
     ['ShopJesus Classic Polo', 'polos', 2999, 1,
@@ -239,6 +239,9 @@ const DATA_UPDATES = {
   'cross-hoodie-premium': () => db.prepare(`UPDATE products SET name = 'Premium Twill Cross Hoodie', price_cents = 7999,
       description = 'High-quality heavyweight pullover hoodie with a large stitched twill cross on the chest and front pouch pocket.'
     WHERE slug = 'embroidered-cross-hoodie'`).run(),
+  // Must stay last: corrects the 24.99 update above on stores that already applied it.
+  'flat-bill-beanie-visor-2999': () => db.prepare(`UPDATE products SET price_cents = 2999
+    WHERE slug LIKE '3d-cross-flat-bill-hat-%' OR slug LIKE '3d-cross-beanie-%' OR slug LIKE '3d-cross-visor-%'`).run(),
 };
 for (const [id, run] of Object.entries(DATA_UPDATES)) {
   if (db.prepare('SELECT 1 FROM data_updates WHERE id = ?').get(id)) continue;
