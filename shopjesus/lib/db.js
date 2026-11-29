@@ -80,7 +80,7 @@ const BLACK = '#151515';
 const WHITE = '#f4f4f2';
 
 // Starting catalog: [name, category, price, featured, description, black photo, white photo].
-// Every item comes in Black and White. Edit everything in the admin afterwards.
+// Every item comes in Black and White unless it lists its own colors as an 8th entry. Edit everything in the admin afterwards.
 // Each item is added once (tracked in the seeded table), so new entries here reach an existing store
 // without bringing back anything that was later renamed or hidden in the admin.
 function seed() {
@@ -107,6 +107,11 @@ function seed() {
       'Crew neck tee with a clean, wide-set JESUS, "Higher Purpose" and a small red cross.', 'higher-purpose-tee-black', null],
     ['Pray Trust Wait Tee', 'tshirts', 1999, 1,
       'Crew neck tee with a bold stacked print: Pray. Trust. Wait. Jesus.', null, 'pray-trust-wait-tee-white'],
+    ['Jesus Flag Tee', 'tshirts', 1999, 1,
+      'Crew neck tee with a distressed American flag, brushed cross and JESUS running down the stripes.', 'jesus-flag-tee-black', null],
+    ['Jesus King of Kings Tee', 'tshirts', 1999, 1,
+      'Crew neck tee with a crown over JESUS and "King of Kings" in bold black print.', null, null,
+      [['Red', '#c8102e', 'king-of-kings-tee-red'], ['White', WHITE, null]]],
     ['Unashamed Tee', 'tshirts', 1999, 1,
       'Relaxed-fit heavyweight tee with Shop Jesus on the chest and UNASHAMED. across the hem. Romans 1:16.', 'unashamed-tee-black', null],
     ['Unashamed Back Print Tee', 'tshirts', 1999, 0,
@@ -139,13 +144,13 @@ function seed() {
   const exists = db.prepare('SELECT 1 FROM products WHERE slug = ?');
   const insI = db.prepare('INSERT INTO product_images (product_id,color,image) VALUES (?,?,?)');
   db.transaction(() => {
-    for (const [name, cat, price, featured, desc, blackImg, whiteImg] of items) {
+    for (const [name, cat, price, featured, desc, blackImg, whiteImg, customColors] of items) {
       const slug = slugify(name);
       if (wasSeeded.get(slug)) continue;
       markSeeded.run(slug);
       if (exists.get(slug)) continue;
       const { lastInsertRowid: pid } = insP.run(slug, name, desc, cat, price, featured);
-      for (const [color, hex, img] of [['Black', BLACK, blackImg], ['White', WHITE, whiteImg]]) {
+      for (const [color, hex, img] of customColors || [['Black', BLACK, blackImg], ['White', WHITE, whiteImg]]) {
         if (img) insI.run(pid, color, `/img/products/${img}.jpg`);
         for (const size of cat === 'hats' ? ['One Size'] : SIZES) insV.run(pid, color, hex, size, 25);
       }
