@@ -123,6 +123,8 @@ function seed() {
       'Crew neck tee with a boxed, wide-set JESUS over "Everything" and a red underline.', 'jesus-everything-tee-black', null],
     ['Chosen Tee', 'tshirts', 1999, 1,
       'Crew neck tee with a distressed CHOSEN print, red brush stroke and cross. 1 Peter 2:9.', 'chosen-tee-black', null],
+    ['Premium Twill Cross Tee', 'tshirts', 4999, 1,
+      'High-quality heavyweight tee with a large stitched twill cross on the chest.', 'cross-tee-black', 'cross-tee-white'],
     ['Unashamed Tee', 'tshirts', 1999, 1,
       'Relaxed-fit heavyweight tee with Shop Jesus on the chest and UNASHAMED. across the hem. Romans 1:16.', 'unashamed-tee-black', null],
     ['Unashamed Back Print Tee', 'tshirts', 1999, 0,
