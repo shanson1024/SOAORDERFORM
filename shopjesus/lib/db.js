@@ -160,6 +160,8 @@ function seed() {
       'Crew neck tee with a bold modern print: God\u2019s timing, not mine. God\u2019s will, not mine. God\u2019s plan, not mine. God\u2019s glory, not mine.', 'gods-timing-not-mine-tee-black', 'gods-timing-not-mine-tee-white'],
     ['Gods Timing Is Never Off Tee', 'tshirts', 1999, 1,
       'Crew neck tee with a bold modern print: God\u2019s timing is never off. Trust Him in all things.', 'gods-timing-never-off-tee-black', 'gods-timing-never-off-tee-white'],
+    ['Gratitude Tee', 'tshirts', 1999, 1,
+      'Crew neck tee with a modern prayer print: Father, thank You for today. For the joys, the lessons, and the unseen blessings You have given me. 1 Thessalonians 5:18.', 'gratitude-tee-black', 'gratitude-tee-white'],
     ['Unashamed Tee', 'tshirts', 1999, 1,
       'Relaxed-fit heavyweight tee with Shop Jesus on the chest and UNASHAMED. across the hem. Romans 1:16.', 'unashamed-tee-black', null],
     ['Unashamed Back Print Tee', 'tshirts', 1999, 0,
