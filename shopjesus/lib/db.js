@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS product_images (
   PRIMARY KEY (product_id, color)
 );
 CREATE TABLE IF NOT EXISTS seeded (slug TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS data_updates (id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   number TEXT UNIQUE,
@@ -128,8 +129,8 @@ function seed() {
       'Relaxed-fit heavyweight tee with a large arched UNASHAMED. print across the back. Romans 1:16.', 'unashamed-back-tee-black', null],
     ['ShopJesus Logo Hoodie', 'hoodies', 2999, 1,
       'Pullover fleece hoodie with front pouch pocket, drawstring hood and a large ShopJesus.com logo.', 'hoodie-black', 'hoodie-white'],
-    ['Embroidered Cross Hoodie', 'hoodies', 2999, 1,
-      'Pullover fleece hoodie with front pouch pocket and a large embroidered cross on the chest.', 'cross-hoodie-black', 'cross-hoodie-white'],
+    ['Embroidered Cross Hoodie', 'hoodies', 7999, 1,
+      'High-quality heavyweight pullover hoodie with a large stitched twill cross on the chest and front pouch pocket.', 'cross-hoodie-black', 'cross-hoodie-white'],
     ['Jesus Is My Homeboy Hoodie', 'hoodies', 2999, 1,
       'Pullover fleece hoodie with front pouch pocket and a bold "Jesus Is My Homeboy" print.', 'homeboy-hoodie-black', null],
     ['Jesus Was A Gym Rat Hoodie', 'hoodies', 2999, 0,
@@ -179,5 +180,16 @@ function newToken() {
 }
 
 seed();
+
+// One-time changes to a store that is already live. Each runs once, tracked in data_updates.
+const DATA_UPDATES = {
+  'cross-hoodie-premium': () => db.prepare(`UPDATE products SET name = 'Premium Twill Cross Hoodie', price_cents = 7999,
+      description = 'High-quality heavyweight pullover hoodie with a large stitched twill cross on the chest and front pouch pocket.'
+    WHERE slug = 'embroidered-cross-hoodie'`).run(),
+};
+for (const [id, run] of Object.entries(DATA_UPDATES)) {
+  if (db.prepare('SELECT 1 FROM data_updates WHERE id = ?').get(id)) continue;
+  db.transaction(() => { run(); db.prepare('INSERT INTO data_updates (id) VALUES (?)').run(id); })();
+}
 
 module.exports = { db, slugify, newToken, DATA_DIR, UPLOAD_DIR, SIZES };
