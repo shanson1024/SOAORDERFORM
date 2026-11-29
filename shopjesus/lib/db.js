@@ -112,6 +112,8 @@ function seed() {
     ['Jesus King of Kings Tee', 'tshirts', 1999, 1,
       'Crew neck tee with a crown over JESUS and "King of Kings" in bold black print.', null, null,
       [['Red', '#c8102e', 'king-of-kings-tee-red'], ['White', WHITE, null]]],
+    ['Jesus I Am Enough Tee', 'tshirts', 1999, 0,
+      'Crew neck tee with a minimal, wide-set JESUS over "I Am Enough" and a red underline.', null, 'i-am-enough-tee-white'],
     ['Unashamed Tee', 'tshirts', 1999, 1,
       'Relaxed-fit heavyweight tee with Shop Jesus on the chest and UNASHAMED. across the hem. Romans 1:16.', 'unashamed-tee-black', null],
     ['Unashamed Back Print Tee', 'tshirts', 1999, 0,
