@@ -128,6 +128,8 @@ function seed() {
       'Relaxed-fit heavyweight tee with a large arched UNASHAMED. print across the back. Romans 1:16.', 'unashamed-back-tee-black', null],
     ['ShopJesus Logo Hoodie', 'hoodies', 2999, 1,
       'Pullover fleece hoodie with front pouch pocket, drawstring hood and a large ShopJesus.com logo.', 'hoodie-black', 'hoodie-white'],
+    ['Embroidered Cross Hoodie', 'hoodies', 2999, 1,
+      'Pullover fleece hoodie with front pouch pocket and a large embroidered cross on the chest.', 'cross-hoodie-black', 'cross-hoodie-white'],
     ['Jesus Is My Homeboy Hoodie', 'hoodies', 2999, 1,
       'Pullover fleece hoodie with front pouch pocket and a bold "Jesus Is My Homeboy" print.', 'homeboy-hoodie-black', null],
     ['Jesus Was A Gym Rat Hoodie', 'hoodies', 2999, 0,
